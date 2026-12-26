@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Dice roll</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2f6b45,#173322);--ink:#1d1f24;--die:#fbf8f2;--edge:#cfc6b6;--acc:#c8402a;--T:1s}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 40%,#ffffff18,transparent 70%),var(--bg);color:#fff;font:16px/1.4 system-ui,sans-serif;display:grid;grid-template-rows:1fr auto auto;height:100dvh;user-select:none;touch-action:manipulation;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+#table{border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:32px;padding:16px;min-height:0}
+#dice{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(20px,5vw,44px);max-width:min(900px,100%);--s:clamp(64px,min(22vw,15dvh),120px)}
+#dice[data-n="1"]{--s:clamp(100px,min(44vw,30dvh),200px)}
+#dice[data-n="2"]{--s:clamp(90px,min(34vw,24dvh),160px)}
+.scene{width:var(--s);height:var(--s);perspective:700px}
+.bob{width:100%;height:100%;transform-style:preserve-3d}
+.hop .bob{animation:hop var(--T) ease-out}
+@keyframes hop{0%{transform:none}25%{transform:translateY(-55%)}55%{transform:none}70%{transform:translateY(-12%)}85%,100%{transform:none}}
+
+/* d6: real cube */
+.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform var(--T) cubic-bezier(.25,.8,.3,1)}
+.f{position:absolute;inset:0;background:var(--die);border-radius:14%;box-shadow:inset 0 0 0 2px var(--edge),inset 0 -6px 12px #0001;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:16%;backface-visibility:hidden}
+.f i{border-radius:50%;margin:12%}
+.f i.p{background:var(--ink);box-shadow:inset 0 2px 3px #0008}
+.f1{transform:translateZ(calc(var(--s)/2))}
+.f6{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.f2{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
+.f5{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.f3{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
+.f4{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.f1 i.p{background:var(--acc)}
+
+/* other dice: polyhedra built from geometry in the script */
+.solid{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform var(--T) cubic-bezier(.25,.8,.3,1)}
+.pf{position:absolute;left:50%;top:50%;background:#a99f8e;backface-visibility:hidden}
+.pf b{position:absolute;inset:0;backface-visibility:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff,var(--die) 55%,#e4dccd);color:var(--ink);font-weight:800;font-family:system-ui,sans-serif}
+.pf b.u{text-decoration:underline}
+
+@media (prefers-reduced-motion:reduce){:root{--T:0s}}
+#total{font:800 clamp(28px,6vw,48px)/1 system-ui,sans-serif;text-align:center;min-height:1em;text-shadow:0 2px 4px #0006}
+#hint{text-align:center;opacity:.8}
+
+/* history: newest card first, scrolls sideways */
+#hist{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 12px;scroll-snap-type:x proximity;scrollbar-width:none}
+#hist:empty{display:none}
+.card{flex:none;scroll-snap-align:start;background:#0000002e;border:1px solid #ffffff1f;border-radius:14px;padding:8px 12px;display:grid;gap:6px;min-width:96px;opacity:.7}
+.card:first-child{opacity:1;background:#ffffff26;border-color:#ffffff4d}
+.card header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;opacity:.85}
+.card header strong{font-size:22px;opacity:1;font-variant-numeric:tabular-nums;color:#fff}
+.chips{display:flex;gap:4px}
+.chips span{min-width:24px;height:24px;padding:0 4px;border-radius:6px;background:var(--die);color:var(--ink);font:700 13px/24px system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.chips span.max{background:var(--acc);color:#fff}
+
+/* settings */
+.foot{display:flex;justify-content:center;padding:4px 16px 16px}
+#open{font:700 18px system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 12px #0004;display:flex;align-items:center;gap:10px}
+#open svg{width:18px;height:18px;opacity:.6}
+dialog{border:0;border-radius:20px;padding:20px;width:min(400px,92vw);background:#fbf8f2;color:var(--ink)}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#6b6559}
+dialog h2+.opts{margin-bottom:20px}
+.opts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.opts button{font:700 17px system-ui,sans-serif;min-height:48px;border-radius:12px;border:2px solid #e2dacb;background:#fff;color:var(--ink);cursor:pointer;padding:0}
+.opts button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#done{width:100%;margin-top:4px;font:700 17px system-ui,sans-serif;min-height:48px;border-radius:12px;border:0;background:#2f6b45;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<button id="table" aria-label="Roll dice">
+  <div id="dice"></div>
+  <div id="total" aria-live="polite"></div>
+  <div id="hint">Tap the dice to roll</div>
+</button>
+<div id="hist" aria-label="Previous rolls"></div>
+<div class="foot"><button id="open" aria-haspopup="dialog"><span id="what"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<dialog id="menu" aria-label="Dice settings">
+  <h2>How many</h2><div class="opts" id="counts"></div>
+  <h2>Type</h2><div class="opts" id="types"></div>
+  <button id="done" autofocus>Done</button>
+</dialog>
+<script>
+const COUNTS = [1, 2, 3, 4, 5, 6], SIDES = [4, 6, 8, 10, 12, 20];
+const PIPS = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
+// cube rotation [x, y] that brings face v to the front (inverse of its .fN placement)
+const FACE = {1: [0, 0], 6: [0, -180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0]};
+
+// --- polyhedra geometry ---
+const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => a.map(x => x / Math.hypot(...a)), neg = a => a.map(x => -x);
+const pm = v => v.reduce((acc, x) => acc.flatMap(a => x ? [[...a, x], [...a, -x]] : [[...a, 0]]), [[]]); // all sign flips
+const cyc = v => [v, [v[1], v[2], v[0]], [v[2], v[0], v[1]]];
+const PHI = (1 + Math.sqrt(5)) / 2;
+const TET = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], OCT = cyc([1, 0, 0]).flatMap(pm);
+const ICO = cyc([0, 1, PHI]).flatMap(pm), DOD = [...pm([1, 1, 1]), ...cyc([0, PHI, 1 / PHI]).flatMap(pm)];
+// faces of a convex solid: for each face normal, the vertices furthest along it
+const hull = (V, N) => N.map(n => { const d = V.map(v => dot(v, n)), m = Math.max(...d); return V.filter((_, i) => d[i] > m - 1e-6); });
+function d10() { // pentagonal trapezohedron; h makes each kite planar
+  const c = Math.cos(Math.PI / 5), z = .15, h = z * (1 + c) / (1 - c);
+  const r = k => [Math.cos(k * Math.PI / 5), Math.sin(k * Math.PI / 5), k % 2 ? z : -z];
+  return [...Array(10)].map((_, k) => [[0, 0, k % 2 ? -h : h], r(k - 1), r(k), r(k + 1)]);
+}
+function frames(polys) {
+  const fs = polys.map(P => {
+    const c = P[0].map((_, j) => P.reduce((s, p) => s + p[j], 0) / P.length);
+    let n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (dot(n, c) < 0) n = neg(n);
+    const far = P.reduce((a, p) => Math.hypot(...sub(p, c)) > Math.hypot(...sub(a, c)) + 1e-9 ? p : a);
+    const e2 = unit(sub(c, far)), e1 = cross(e2, n); // farthest vertex points up when the face lands
+    const pts = P.map(p => [dot(sub(p, c), e1), dot(sub(p, c), e2)]).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+    return {c, n, e1, e2, pts};
+  });
+  // number faces so opposite faces add up to sides + 1, like real dice
+  const out = [], used = new Set(); let lo = 0, hi = fs.length - 1;
+  fs.forEach((f, i) => {
+    if (used.has(i)) return; used.add(i); out[lo++] = f;
+    const j = fs.findIndex((g, j) => !used.has(j) && dot(g.n, f.n) < -.999);
+    if (j >= 0) { used.add(j); out[hi--] = fs[j]; }
+  });
+  out.R = Math.max(...polys.flat().map(p => Math.hypot(...p)));
+  return out;
+}
+const SOLIDS = {4: frames(hull(TET, TET.map(neg))), 8: frames(hull(OCT, pm([1, 1, 1]))), 10: frames(d10()), 12: frames(hull(DOD, ICO)), 20: frames(hull(ICO, DOD))};
+
+function solidHTML(S) {
+  const F = SOLIDS[sides], k = S * .62 / F.R;
+  return '<div class="solid">' + F.map((f, i) => {
+    const D = 2 * Math.max(...f.pts.map(p => Math.hypot(...p))) * k, inr = Math.min(...f.pts.map(p => Math.hypot(...p))) * k;
+    const poly = sh => `polygon(${f.pts.map(([x, y]) => `${(50 + x * k * sh / D * 100).toFixed(2)}% ${(50 + y * k * sh / D * 100).toFixed(2)}%`)})`;
+    const m = [...f.e1, 0, ...f.e2, 0, ...f.n, 0, ...f.c.map(x => x * k), 1].map(x => +x.toFixed(4));
+    const v = i + 1, u = sides >= 10 && (v === 6 || v === 9) ? ' class="u"' : '';
+    return `<div class="pf" style="width:${D}px;height:${D}px;margin:${-D / 2}px;clip-path:${poly(1)};transform:matrix3d(${m})"><b${u} style="clip-path:${poly(.9)};font-size:${(inr * .62).toFixed(1)}px">${v}</b></div>`;
+  }).join('') + '</div>';
+}
+
+let count = +localStorage.diceCount || 2, sides = +localStorage.diceSides || 6, history = [], busy = false, last = [];
+const $ = id => document.getElementById(id);
+const roll = n => 1 + Math.floor(Math.random() * n);
+const T = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--T')) * 1000;
+
+function bar() {
+  $('what').textContent = `${count} × d${sides}`;
+  $('counts').innerHTML = COUNTS.map(c => `<button data-c="${c}" aria-pressed="${c === count}">${c}</button>`).join('');
+  $('types').innerHTML = SIDES.map(s => `<button data-s="${s}" aria-pressed="${s === sides}">d${s}</button>`).join('');
+}
+
+function showHistory() {
+  $('hist').innerHTML = history.map(h => `<div class="card"><header>${h.count}d${h.sides}<strong>${h.sum}</strong></header>` +
+    (h.count > 1 ? `<div class="chips">${h.vals.map(v => `<span class="${v === h.sides ? 'max' : ''}">${v}</span>`).join('')}</div>` : '') + '</div>').join('');
+  $('hist').scrollLeft = 0;
+}
+
+function build() {
+  $('dice').dataset.n = count;
+  $('dice').innerHTML = Array(count).fill('<div class="scene"><div class="bob"></div></div>').join('');
+  const S = $('dice').firstChild.offsetWidth;
+  const cube = '<div class="cube">' + [1, 2, 3, 4, 5, 6].map(v =>
+    `<div class="f f${v}">${[...Array(9)].map((_, i) => `<i class="${PIPS[v].includes(i) ? 'p' : ''}"></i>`).join('')}</div>`).join('') + '</div>';
+  const html = sides === 6 ? cube : solidHTML(S);
+  // keep the last roll showing (a resize rebuilds); otherwise rest on the top face
+  document.querySelectorAll('.scene').forEach((s, i) => { s.firstChild.innerHTML = html; s.turn = 0; place(s, last[i] || (sides === 6 ? 1 : sides), 0); });
+}
+
+function place(scene, v, turn) {
+  const tilt = (Math.random() * 30 - 15).toFixed(1), view = `rotateX(-18deg) rotateY(22deg) rotateZ(${tilt}deg)`;
+  if (sides === 6) {
+    const [x, y] = FACE[v];
+    scene.querySelector('.cube').style.transform = `${view} rotateX(${360 * turn + x}deg) rotateY(${360 * turn + y}deg)`;
+  } else {
+    // rotation with rows e1, e2, n turns face v to the viewer; as X·Y·Z Euler angles so full turns make it tumble
+    const {e1, e2, n} = SOLIDS[sides][v - 1], deg = r => r * 180 / Math.PI;
+    const a = deg(Math.atan2(-e2[2], n[2])), b = deg(Math.asin(Math.max(-1, Math.min(1, e1[2])))), c = deg(Math.atan2(-e1[1], e1[0]));
+    scene.querySelector('.solid').style.transform =
+      `${view} rotateX(${(360 * turn + a).toFixed(2)}deg) rotateY(${(360 * turn + b).toFixed(2)}deg) rotateZ(${c.toFixed(2)}deg)`;
+  }
+}
+
+function go() {
+  if (busy) return;
+  busy = true;
+  $('total').textContent = '';
+  const scenes = [...document.querySelectorAll('.scene')];
+  const vals = last = scenes.map(() => roll(sides));
+  scenes.forEach((s, i) => {
+    s.classList.remove('hop');
+    void s.offsetWidth; // restart the hop animation
+    s.classList.add('hop');
+    s.turn += 2 + (Math.random() < .5); // extra full spins so it tumbles, not just turns
+    place(s, vals[i], s.turn);
+  });
+  setTimeout(() => {
+    const sum = vals.reduce((a, b) => a + b, 0);
+    $('total').textContent = count > 1 ? `Total ${sum}` : `${sum}`;
+    $('hint').hidden = true;
+    history = [{count, sides, vals, sum}, ...history].slice(0, 20);
+    showHistory();
+    busy = false;
+  }, T());
+}
+
+$('open').onclick = () => $('menu').showModal();
+$('done').onclick = () => $('menu').close();
+$('menu').onclick = e => {
+  const r = $('menu').getBoundingClientRect(); // tap outside the box = backdrop
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return $('menu').close();
+  const b = e.target.closest('button[data-c],button[data-s]'); if (!b || busy) return;
+  if (b.dataset.c) count = localStorage.diceCount = +b.dataset.c;
+  if (b.dataset.s) sides = localStorage.diceSides = +b.dataset.s;
+  last = []; bar(); build();
+};
+$('table').onclick = go;
+addEventListener('keydown', e => { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); go(); } });
+let W = innerWidth;
+addEventListener('resize', () => { if (!busy && innerWidth !== W) { W = innerWidth; build(); } }); // face sizes are in px
+
+bar(); build();
+</script>
+</body>
+</html>
